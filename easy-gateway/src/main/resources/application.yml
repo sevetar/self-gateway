@@ -2,7 +2,7 @@ server:
   port: 8084
 
 gateway:
-  mode: FILE
+  mode: REGISTRY
   routes:
     - id: user-service
       uri: http://localhost:8081

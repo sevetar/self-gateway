@@ -3,10 +3,9 @@ package com.selfLearning.registry.etcd;
 import com.selfLearning.config.RegistryConfig;
 import com.selfLearning.domain.Instance;
 import com.selfLearning.domain.Route;
+import com.selfLearning.event.RouteChangeListener;
 import com.selfLearning.registry.Registry;
 import io.etcd.jetcd.KV;
-import io.etcd.jetcd.Lease;
-import io.etcd.jetcd.Watch;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
@@ -21,61 +20,81 @@ public class EtcdGatewayRegistryFacade implements Registry {
     private final WatchManager watchManager;
     private final String rootPrefix;
 
-/**
- * EtcdGatewayRegistryFacade构造函数，用于初始化ETCD网关注册表外观
- *
- * @param endpoints ETCD服务端点地址
- * @param timeoutMillis 超时时间（毫秒）
- * @param rootPrefix 根前缀路径
- * @param defaultTtlSeconds 默认TTL（生存时间）秒数
- */
-    public EtcdGatewayRegistryFacade(String endpoints, long timeoutMillis, String rootPrefix, long defaultTtlSeconds) {
-    // 确保rootPrefix以"/"结尾
-        this.rootPrefix = rootPrefix.endsWith("/") ? rootPrefix : rootPrefix + "/";
-    // 初始化ETCD客户端包装器
-        this.clientWrapper = new EtcdClientWrapper(endpoints, timeoutMillis);
-        clientWrapper.init();
+    // 构造器注入（由工厂调用）
+    public EtcdGatewayRegistryFacade(
+            EtcdClientWrapper clientWrapper,
+            RouteRepository routeRepo,
+            LeaseManager leaseManager,
+            ServiceRegistryImpl serviceRegistry,
+            WatchManager watchManager,
+            String rootPrefix) {
+        this.clientWrapper = clientWrapper;
+        this.routeRepo = routeRepo;
+        this.leaseManager = leaseManager;
+        this.serviceRegistry = serviceRegistry;
+        this.watchManager = watchManager;
+        this.rootPrefix = rootPrefix;
+    }
 
-    // 获取ETCD客户端的KV、Lease和Watch客户端
-        KV kv = clientWrapper.getKvClient();
-        Lease lease = clientWrapper.getLeaseClient();
-        Watch watch = clientWrapper.getWatchClient();
+    /**
+     * Registry 接口要求的方法 —— 因为工厂已完成初始化，这里保持幂等或 noop
+     */
+    @Override
+    public void init(RegistryConfig registryConfig) {
+        // 已由工厂初始化，保留空实现或仅记录日志（保持兼容）
+        log.info("EtcdGatewayRegistryFacade.init() called but components already initialized by factory. config={}", registryConfig);
+    }
 
-
-        LeaseManager.RegrantCallback[] cbHolder = new LeaseManager.RegrantCallback[1];
-        this.leaseManager = new LeaseManager(lease, 2, instanceKey -> {
-            if (cbHolder[0] != null) cbHolder[0].regrantAndPut(instanceKey);
-        });
-
-        this.routeRepo = new RouteRepository(kv, rootPrefix);
-        this.serviceRegistry = new ServiceRegistryImpl(kv, leaseManager, rootPrefix, defaultTtlSeconds);
-        // bind real callback
-        cbHolder[0] = serviceRegistry::regrantAndPut;
-
-        this.watchManager = new WatchManager(watch, rootPrefix);
-        this.watchManager.start();
+    public void addRouteChangeListener(RouteChangeListener listener) {
+        if (listener == null) return;
+        this.watchManager.addRouteChangeListener(listener);
+        log.info("addRouteChangeListener registered: {}", listener.getClass().getName());
     }
 
     @Override
-    public void init(RegistryConfig registryConfig) {
-        // if you need to support external init, you can wire EtcdClientWrapper via DI and remove clientWrapper.init() above
+    public void putRoute(Route route) throws Exception {
+        routeRepo.putRoute(route);
     }
 
-    @Override public void putRoute(Route route) throws Exception { routeRepo.putRoute(route); }
-    @Override public void deleteRoute(String routeId) throws Exception { routeRepo.deleteRoute(routeId); }
-    @Override public List<Route> getAllRoutes() { return routeRepo.getAllRoutes(); }
-    @Override public void registerInstance(String serviceId, Instance instance, long ttlSeconds) throws Exception {
+    @Override
+    public void deleteRoute(String routeId) throws Exception {
+        routeRepo.deleteRoute(routeId);
+    }
+
+    @Override
+    public List<Route> getAllRoutes() {
+        return routeRepo.getAllRoutes();
+    }
+
+    @Override
+    public void registerInstance(String serviceId, Instance instance, long ttlSeconds) throws Exception {
         serviceRegistry.registerInstance(serviceId, instance, ttlSeconds);
     }
-    @Override public void unregisterInstance(String serviceId, String instanceId) { serviceRegistry.unregisterInstance(serviceId, instanceId); }
-    @Override public List<Instance> discoverInstances(String serviceId) { return serviceRegistry.discoverInstances(serviceId); }
+
+    @Override
+    public void unregisterInstance(String serviceId, String instanceId) {
+        serviceRegistry.unregisterInstance(serviceId, instanceId);
+    }
+
+    @Override
+    public List<Instance> discoverInstances(String serviceId) {
+        return serviceRegistry.discoverInstances(serviceId);
+    }
 
     @Override
     public void destroy() {
         log.info("destroy EtcdGatewayRegistryFacade");
-        watchManager.stop();
-        serviceRegistry.shutdown();
-        leaseManager.shutdown();
-        clientWrapper.close();
+        try {
+            if (watchManager != null) watchManager.stop();
+        } catch (Exception e) { log.warn("watchManager.stop failed", e); }
+        try {
+            if (serviceRegistry != null) serviceRegistry.shutdown();
+        } catch (Exception e) { log.warn("serviceRegistry.shutdown failed", e); }
+        try {
+            if (leaseManager != null) leaseManager.shutdown();
+        } catch (Exception e) { log.warn("leaseManager.shutdown failed", e); }
+        try {
+            if (clientWrapper != null) clientWrapper.close();
+        } catch (Exception e) { log.warn("clientWrapper.close failed", e); }
     }
 }

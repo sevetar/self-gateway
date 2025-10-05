@@ -4,6 +4,7 @@ import com.selfLearning.client.MyOkHttpClient;
 import com.selfLearning.config.GatewayProperties;
 import com.selfLearning.filter.HeaderHttpHttpRequestFilter;
 import com.selfLearning.filter.HttpRequestFilter;
+import com.selfLearning.router.RouteRegistry;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
@@ -22,7 +23,7 @@ public class MyHttpHandler extends ChannelInboundHandlerAdapter {
      * 存储URL列表
      */
 //    private List<String> urlList;
-    private  List<GatewayProperties.FileRoute> routes;
+    private  RouteRegistry routeRegistry;
 
     /**
      * HTTP出站处理器，用于处理HTTP请求的转发
@@ -37,9 +38,9 @@ public class MyHttpHandler extends ChannelInboundHandlerAdapter {
     /**
      * 构造函数，初始化URL列表
      */
-    public MyHttpHandler(List<GatewayProperties.FileRoute> routes){
-        this.routes = routes;
-        this.httpOutboundHandler = new HttpOutboundHandler(routes);
+    public MyHttpHandler(RouteRegistry routeRegistry){
+        this.routeRegistry = routeRegistry;
+        this.httpOutboundHandler = new HttpOutboundHandler(routeRegistry);
     }
 
     /**

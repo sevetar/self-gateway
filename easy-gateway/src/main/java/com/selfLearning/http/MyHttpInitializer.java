@@ -1,6 +1,7 @@
 package com.selfLearning.http;
 
 import com.selfLearning.config.GatewayProperties;
+import com.selfLearning.router.RouteRegistry;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelPipeline;
 import io.netty.channel.socket.SocketChannel;
@@ -16,14 +17,14 @@ import java.util.List;
 public class MyHttpInitializer extends ChannelInitializer<SocketChannel> {
 
     // 存储URL列表的成员变量
-    private  List<GatewayProperties.FileRoute> routes;
+    private final RouteRegistry routeRegistry;
 
     /**
      * 构造函数，接收URL列表参数
      * @param urlList URL列表，用于后续处理
      */
-    public MyHttpInitializer(List<GatewayProperties.FileRoute> routes){
-        this.routes = routes;
+    public MyHttpInitializer(RouteRegistry routeRegistry){
+        this.routeRegistry = routeRegistry;
     }
 
     /**
@@ -40,6 +41,6 @@ public class MyHttpInitializer extends ChannelInitializer<SocketChannel> {
         // 添加HTTP对象聚合器，设置最大聚合内容大小为1MB
         pipeline.addLast(new HttpObjectAggregator(1024*1024));
         // 添加自定义的HTTP处理器，传入URL列表
-        pipeline.addLast(new MyHttpHandler(routes));
+        pipeline.addLast(new MyHttpHandler(routeRegistry));
     }
 }

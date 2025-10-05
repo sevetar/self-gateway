@@ -3,15 +3,18 @@ package com.selfLearning.http;
 import com.selfLearning.client.MyOkHttpClient;
 import com.selfLearning.config.GatewayProperties;
 import com.selfLearning.config.NamedThreadFactory;
+import com.selfLearning.domain.Route;
 import com.selfLearning.filter.HeaderHttpHttpResponseFilter;
 import com.selfLearning.filter.HttpRequestFilter;
 import com.selfLearning.filter.HttpResponseFilter;
 import com.selfLearning.router.HttpEndpointRouter;
 import com.selfLearning.router.RandomHttpRouter;
+import com.selfLearning.router.RouteRegistry;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.http.*;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.hc.client5.http.async.methods.SimpleHttpRequest;
 import org.apache.hc.client5.http.async.methods.SimpleHttpResponse;
 import org.apache.hc.client5.http.async.methods.SimpleRequestBuilder;
@@ -29,15 +32,16 @@ import java.net.URI;
 import java.util.List;
 import java.util.concurrent.*;
 
+@Slf4j
 public class HttpOutboundHandler {
     // 改为存储路由对象列表
-    private List<GatewayProperties.FileRoute> routes; // 修改点：由 List<String> 改为 List<Route>
+    private RouteRegistry routeRegistry;
     HttpResponseFilter responseFilter = new HeaderHttpHttpResponseFilter();
     private ThreadPoolExecutor proxyServicePool;
     private CloseableHttpAsyncClient httpClient;
 
-    public HttpOutboundHandler(List<GatewayProperties.FileRoute> routes) {
-        this.routes = routes; // 新增：保存路由列表
+    public HttpOutboundHandler(RouteRegistry routeRegistry) {
+        this.routeRegistry = routeRegistry; // 新增：保存路由列表
 
         // 定义线程池
         int corePoolSize = Runtime.getRuntime().availableProcessors();
@@ -68,51 +72,52 @@ public class HttpOutboundHandler {
 
     public void handler(FullHttpRequest fullHttpRequest, ChannelHandlerContext ctx, HttpRequestFilter filter) {
         filter.filter(fullHttpRequest, ctx);
-        String fullUri = fullHttpRequest.uri(); // 例如 "/hallo/abc?x=1"
+
+        String fullUri = fullHttpRequest.uri(); // 例如 "/hello/abc?x=1"
         String path = fullUri;
         try {
             URI uriObj = new URI(fullUri);
             path = uriObj.getPath(); // 只取路径部分
         } catch (Exception e) {
-            // 无效 URI，可按需处理
+            log.warn("Invalid URI: {}", fullUri, e);
         }
-        // 找到匹配度最高（前缀最长）的路由
-        String targetUri = null;
+
+        Route matchedRoute = null;
         int bestMatchLen = -1;
-        for (GatewayProperties.FileRoute route : routes) {
+
+        for (Route route : routeRegistry.getAllRoutes()) {
             for (String pattern : route.getPaths()) {
-                // 去掉模式末尾的 "/**"
                 String prefix = pattern;
                 if (pattern.endsWith("/**")) {
                     prefix = pattern.substring(0, pattern.length() - 3);
                 }
-                // 处理 pattern 结尾无斜杠情况
                 if (!prefix.endsWith("/")) {
                     prefix = prefix + "/";
                 }
-                // 同理保证前缀末尾为 '/'
-                if (!path.endsWith("/")) {
-                    path = path + "/";
-                }
-                // 匹配前缀
-                if (path.startsWith(prefix) && prefix.length() > bestMatchLen) {
+                String matchPath = path.endsWith("/") ? path : path + "/";
+
+                if (matchPath.startsWith(prefix) && prefix.length() > bestMatchLen) {
                     bestMatchLen = prefix.length();
-                    targetUri = route.getUri();
+                    matchedRoute = route;
                 }
             }
         }
-        if (targetUri != null) {
-            // 拼接完整 URL
+
+        if (matchedRoute != null && !matchedRoute.getDirectUris().isEmpty()) {
+            // 暂时取第一个 directUri
+            String targetUri = matchedRoute.getDirectUris().get(0);
             String url = targetUri.endsWith("/")
-                    ? targetUri.substring(0, targetUri.length()-1) + fullUri
+                    ? targetUri.substring(0, targetUri.length() - 1) + fullUri
                     : targetUri + fullUri;
+
             proxyServicePool.submit(() -> fetchhttpGet(fullHttpRequest, ctx, url));
         } else {
-            // 路由未匹配到，返回 404 或 NO_CONTENT
+            // 路由未匹配到，返回 404
             FullHttpResponse resp = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.NOT_FOUND);
             ctx.writeAndFlush(resp).addListener(ChannelFutureListener.CLOSE);
         }
     }
+
 
     // 异步 HTTP GET 请求
     private void fetchhttpGet(FullHttpRequest fullHttpRequest, ChannelHandlerContext ctx, String url) {
