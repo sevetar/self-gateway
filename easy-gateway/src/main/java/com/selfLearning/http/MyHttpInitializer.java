@@ -1,14 +1,12 @@
 package com.selfLearning.http;
 
-import com.selfLearning.config.GatewayProperties;
-import com.selfLearning.router.RouteRegistry;
+import com.selfLearning.registry.InstanceRegistry;
+import com.selfLearning.registry.RouteRegistry;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelPipeline;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
-
-import java.util.List;
 
 /**
  * 自定义HTTP初始化器类，继承自ChannelInitializer
@@ -19,12 +17,15 @@ public class MyHttpInitializer extends ChannelInitializer<SocketChannel> {
     // 存储URL列表的成员变量
     private final RouteRegistry routeRegistry;
 
+    private final InstanceRegistry instanceRegistry;
+
     /**
      * 构造函数，接收URL列表参数
      * @param urlList URL列表，用于后续处理
      */
-    public MyHttpInitializer(RouteRegistry routeRegistry){
+    public MyHttpInitializer(RouteRegistry routeRegistry, InstanceRegistry instanceRegistry){
         this.routeRegistry = routeRegistry;
+        this.instanceRegistry=instanceRegistry;
     }
 
     /**
@@ -41,6 +42,6 @@ public class MyHttpInitializer extends ChannelInitializer<SocketChannel> {
         // 添加HTTP对象聚合器，设置最大聚合内容大小为1MB
         pipeline.addLast(new HttpObjectAggregator(1024*1024));
         // 添加自定义的HTTP处理器，传入URL列表
-        pipeline.addLast(new MyHttpHandler(routeRegistry));
+        pipeline.addLast(new MyHttpHandler(routeRegistry,instanceRegistry));
     }
 }

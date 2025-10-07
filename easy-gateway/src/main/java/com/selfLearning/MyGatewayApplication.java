@@ -5,7 +5,7 @@
 //import com.selfLearning.config.RegistryConfig;
 //import com.selfLearning.http.MyNettyHttpServer;
 //import com.selfLearning.model.GatewayConstant;
-//import com.selfLearning.registry.Registry;
+//import com.selfLearning.registry.RegistryFactory;
 //import com.selfLearning.registry.RegistryFactory;
 //import com.selfLearning.utils.ConfigUtils;
 //import lombok.extern.slf4j.Slf4j;

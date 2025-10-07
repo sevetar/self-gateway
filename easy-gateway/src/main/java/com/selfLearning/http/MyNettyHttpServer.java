@@ -1,7 +1,7 @@
 package com.selfLearning.http;
 
-import com.selfLearning.config.GatewayProperties;
-import com.selfLearning.router.RouteRegistry;
+import com.selfLearning.registry.InstanceRegistry;
+import com.selfLearning.registry.RouteRegistry;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.buffer.PooledByteBufAllocator;
 import io.netty.channel.Channel;
@@ -13,17 +13,17 @@ import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.logging.LogLevel;
 import io.netty.handler.logging.LoggingHandler;
 
-import java.util.List;
-
 public class MyNettyHttpServer {
 
     private final int port;
     private final RouteRegistry routeRegistry;
-
-    public MyNettyHttpServer(int port, RouteRegistry routeRegistry) {
+    private final InstanceRegistry instanceRegistry;
+    public MyNettyHttpServer(int port, RouteRegistry routeRegistry, InstanceRegistry instanceRegistry) {
         this.port = port;
         this.routeRegistry = routeRegistry;
+        this.instanceRegistry=instanceRegistry;
     }
+
 /**
  * 启动Netty HTTP服务器的方法
  * 配置并启动一个基于Netty的HTTP服务器，设置线程组、通道选项和处理器
@@ -49,7 +49,7 @@ public class MyNettyHttpServer {
                     .childOption(ChannelOption.ALLOCATOR, PooledByteBufAllocator.DEFAULT); // 使用池化缓冲区分配器
             serverBootstrap.group(bossGroup, workerGroup).channel(NioServerSocketChannel.class)
                     .handler(new LoggingHandler(LogLevel.INFO))
-                    .childHandler(new MyHttpInitializer(routeRegistry));
+                    .childHandler(new MyHttpInitializer(routeRegistry,instanceRegistry));
 
             Channel channel = serverBootstrap.bind(port).channel();
             System.out.println("开启netty http服务器，监听地址和端口为 http://127.0.0.1:" + port + '/');

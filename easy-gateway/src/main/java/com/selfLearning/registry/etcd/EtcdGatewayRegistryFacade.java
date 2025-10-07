@@ -4,6 +4,7 @@ import com.selfLearning.config.RegistryConfig;
 import com.selfLearning.domain.Instance;
 import com.selfLearning.domain.Route;
 import com.selfLearning.event.RouteChangeListener;
+import com.selfLearning.event.ServiceChangeListener;
 import com.selfLearning.registry.Registry;
 import io.etcd.jetcd.KV;
 import lombok.extern.slf4j.Slf4j;
@@ -64,6 +65,12 @@ public class EtcdGatewayRegistryFacade implements Registry {
     @Override
     public List<Route> getAllRoutes() {
         return routeRepo.getAllRoutes();
+    }
+
+    public void addServiceChangeListener(ServiceChangeListener listener) {
+        if (listener == null) return;
+        this.watchManager.addServiceChangeListener(listener);
+        log.info("ServiceChangeListener registered: {}", listener.getClass().getName());
     }
 
     @Override

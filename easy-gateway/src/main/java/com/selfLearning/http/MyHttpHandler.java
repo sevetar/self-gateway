@@ -1,17 +1,12 @@
 package com.selfLearning.http;
 
-import com.selfLearning.client.MyOkHttpClient;
-import com.selfLearning.config.GatewayProperties;
 import com.selfLearning.filter.HeaderHttpHttpRequestFilter;
 import com.selfLearning.filter.HttpRequestFilter;
-import com.selfLearning.router.RouteRegistry;
-import io.netty.buffer.Unpooled;
-import io.netty.channel.ChannelFutureListener;
+import com.selfLearning.registry.InstanceRegistry;
+import com.selfLearning.registry.RouteRegistry;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.handler.codec.http.*;
-
-import java.util.List;
 
 /**
  * 自定义HTTP处理器，继承自ChannelInboundHandlerAdapter
@@ -24,6 +19,8 @@ public class MyHttpHandler extends ChannelInboundHandlerAdapter {
      */
 //    private List<String> urlList;
     private  RouteRegistry routeRegistry;
+
+    private InstanceRegistry instanceRegistry;
 
     /**
      * HTTP出站处理器，用于处理HTTP请求的转发
@@ -38,9 +35,10 @@ public class MyHttpHandler extends ChannelInboundHandlerAdapter {
     /**
      * 构造函数，初始化URL列表
      */
-    public MyHttpHandler(RouteRegistry routeRegistry){
+    public MyHttpHandler(RouteRegistry routeRegistry,InstanceRegistry instanceRegistry){
         this.routeRegistry = routeRegistry;
-        this.httpOutboundHandler = new HttpOutboundHandler(routeRegistry);
+        this.instanceRegistry=instanceRegistry;
+        this.httpOutboundHandler = new HttpOutboundHandler(routeRegistry,instanceRegistry);
     }
 
     /**
@@ -82,7 +80,8 @@ public class MyHttpHandler extends ChannelInboundHandlerAdapter {
 //            handlerTest(ctx, fullHttpRequest, "hello other");
 //        }
         // 使用HTTP出站处理器处理请求
-        httpOutboundHandler.handler(fullHttpRequest, ctx, httpRequestFilter);
+//        httpOutboundHandler.handler(fullHttpRequest, ctx, httpRequestFilter);
+        httpOutboundHandler.handler(fullHttpRequest, ctx);
         // 注释掉的代码，用于传递消息到下一个处理器
 //        ctx.fireChannelRead(msg);
     }

@@ -1,6 +1,7 @@
 package com.selfLearning.controller;
 
 
+import com.selfLearning.annotation.RateLimit;
 import io.lettuce.core.dynamic.annotation.Param;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
@@ -15,6 +16,7 @@ public class HelloWorldController {
     @Autowired
     private Environment environment;
 
+    @RateLimit(value = 2, time = 5) // 每5秒最多允许2次调用
     @RequestMapping("/hello")
     public String hello() {
         String port = environment.getProperty("local.server.port");

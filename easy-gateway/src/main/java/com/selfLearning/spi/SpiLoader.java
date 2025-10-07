@@ -1,6 +1,8 @@
 package com.selfLearning.spi;
 
 import cn.hutool.core.io.resource.ResourceUtil;
+import com.selfLearning.balance.LoadBalanceStrategy;
+import com.selfLearning.registry.RegistryFactory;
 import com.selfLearning.serializer.Serializer;
 import lombok.extern.slf4j.Slf4j;
 
@@ -30,17 +32,19 @@ public class SpiLoader {
     /**
      * 系统 SPI 目录
      */
-    private static final String RPC_SYSTEM_SPI_DIR = "META-INF/gateway/system/";
+    private static final String GATEWAY_SYSTEM_SPI_DIR = "META-INF/gateway/system/";
 
     /**
      * 用户自定义 SPI 目录
      */
-    private static final String RPC_CUSTOM_SPI_DIR = "META-INF/gateway/custom/";
+    private static final String GATEWAY_CUSTOM_SPI_DIR = "META-INF/gateway/custom/";
+
+    private static final String BALANCELOADER_SPI_DIR = "META-INF/balanceloader/";
 
     /**
      * 扫描路径
      */
-    private static final String[] SCAN_DIRS = new String[]{RPC_SYSTEM_SPI_DIR, RPC_CUSTOM_SPI_DIR};
+    private static final String[] SCAN_DIRS = new String[]{GATEWAY_SYSTEM_SPI_DIR, GATEWAY_CUSTOM_SPI_DIR,BALANCELOADER_SPI_DIR};
 
     /**
      * 动态加载的类列表
@@ -125,10 +129,13 @@ public class SpiLoader {
     }
 
     public static void main(String[] args) throws IOException, ClassNotFoundException {
-        loadAll();
-        System.out.println(loaderMap);
-        Serializer serializer = getInstance(Serializer.class, "e");
-        System.out.println(serializer);
+//        loadAll();
+//        System.out.println(loaderMap);
+//        Serializer serializer = getInstance(Serializer.class, "e");
+//        System.out.println(serializer);
+        SpiLoader.load(RegistryFactory.class);
+        SpiLoader.load(LoadBalanceStrategy.class);
+
     }
 
 }
