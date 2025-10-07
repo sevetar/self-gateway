@@ -16,13 +16,6 @@ gateway:
       uri: http://localhost:8083
       paths:
         - /**
-
-
-
-
-
-
-
   registryConfig:
     username: "root"
     password: 123456

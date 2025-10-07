@@ -1,0 +1,24 @@
+server:
+  port: 8084
+
+gateway:
+  mode: REGISTRY
+#  routes:
+#    - id: user-service
+#      uri: http://localhost:8081
+#      paths:
+#        - /hello/**
+#    - id: admin-service
+#      uri: http://localhost:8082
+#      paths:
+#        - /hello/123
+#    - id: test-service
+#      uri: http://localhost:8083
+#      paths:
+#        - /**
+  registryConfig:
+    username: "root"
+    password: 123456
+
+
+
